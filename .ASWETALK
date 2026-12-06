@@ -1,0 +1,85 @@
+# AsWeChat — run in VS Code
+
+## 1. Prerequisites
+- Node.js 22+ and npm 10+
+- ffmpeg (required for voice notes)
+- Git
+
+## 2. Clone
+```bash
+git clone git@github-aswechat:TREITH2006/ASWECHAT.git
+cd ASWECHAT
+```
+On a new machine, add the deploy key first (see "SSH setup" below) or clone over HTTPS.
+
+## 3. Environment
+```bash
+cp .env.example .env
+```
+Edit `.env` and set:
+```
+GEMINI_API_KEY=your-gemini-key
+SARVAM_API_KEY=your-sarvam-key
+```
+Optional: `GEMINI_MODEL`, `SARVAM_TTS_LANGUAGE`, `BULK_MAX_RECIPIENTS`, `BULK_MIN_DELAY_MS`, `BULK_MAX_DELAY_MS`.
+
+## 4. Install
+```bash
+npm install
+```
+
+## 5. Run (development)
+```bash
+npm run dev
+```
+- Server: http://127.0.0.1:3000
+- Web:    http://127.0.0.1:5173
+
+## 6. Run (production build)
+```bash
+npm run build
+npm start
+```
+- http://127.0.0.1:3000
+
+## 7. Run with Docker
+```bash
+docker compose up --build
+```
+- http://127.0.0.1:3000
+
+## 8. First login
+Open the URL, then scan the QR with WhatsApp → **Linked devices** → **Link a device**.
+
+## 9. Useful commands
+```bash
+npm run dev:server   # server only
+npm run dev:web      # web only
+npm run build        # build frontend
+npm start            # production server
+git push             # push to GitHub (SSH key configured)
+```
+
+## 10. SSH setup (new machine)
+```bash
+ssh-keygen -t ed25519 -C "aswechat-deploy" -f ~/.ssh/aswechat_deploy -N ""
+cat ~/.ssh/aswechat_deploy.pub
+```
+Add the public key at:
+https://github.com/TREITH2006/ASWECHAT/settings/keys
+→ **Add deploy key** → check **Allow write access**.
+
+Then add to `~/.ssh/config`:
+```
+Host github-aswechat
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/aswechat_deploy
+  IdentitiesOnly yes
+```
+
+## Notes
+- `.env` and `data/` are gitignored — API keys and the WhatsApp session stay local.
+- Voice cloning: **AI Voice** → upload a 10–30s sample, or skip it to use the preset voice.
+- Auto-chat: **Contacts** → toggle **Auto-chat**. **Chats** shows only watched contacts.
+- New messages from unwatched contacts show a small notification with **Add to Chats**.

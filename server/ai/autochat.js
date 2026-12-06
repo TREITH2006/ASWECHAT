@@ -1,11 +1,26 @@
 import { db } from '../db.js'
+import { config } from '../config.js'
 import { generateReply } from './gemini.js'
 import { synthesizeVoice } from './sarvam.js'
-import { sendText, sendVoice, canonicalJid } from '../whatsapp.js'
+import { sendText, sendVoice, canonicalJid, setPresence } from '../whatsapp.js'
 
 const COOLDOWN_SECONDS = 5
 const DAILY_CAP = 40
 const HISTORY_LIMIT = 10
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms))
+}
+
+function humanTypingDelay(text) {
+  const chars = String(text || '').length
+  const jitter = 0.85 + Math.random() * 0.3
+  const ms = Math.min(
+    config.autochat.typingMaxMs,
+    (config.autochat.typingBaseMs + chars * config.autochat.typingMsPerChar) * jitter,
+  )
+  return Math.max(800, Math.round(ms))
+}
 
 export async function handleInbound(msg, attempt = 0) {
   const chatJid = canonicalJid(msg)
@@ -51,6 +66,8 @@ export async function handleInbound(msg, attempt = 0) {
   }
 
   const willReply = result.should_reply && result.reply
+  const typingDelay = willReply && !contact.voice_reply ? humanTypingDelay(result.reply) : 0
+  const reserveSeconds = willReply ? (contact.voice_reply ? 10 : Math.ceil(typingDelay / 1000)) : 0
   const nextCount = repliesToday + (willReply ? 1 : 0)
 
   db.prepare(
@@ -61,14 +78,17 @@ export async function handleInbound(msg, attempt = 0) {
        last_reply_at = excluded.last_reply_at,
        replies_today = excluded.replies_today,
        day = excluded.day`,
-  ).run(chatJid, msg.key.id, now, nextCount, today)
+  ).run(chatJid, msg.key.id, now + reserveSeconds, nextCount, today)
 
   if (!willReply) return
 
   if (contact.voice_reply) {
     try {
       const ogg = await synthesizeVoice(result.reply, { language: contact.language || 'auto' })
+      await setPresence(chatJid, 'recording')
+      await sleep(1200 + Math.random() * 800)
       await sendVoice(chatJid, ogg, { auto: true, emotion: result.emotion })
+      await setPresence(chatJid, 'paused')
       return
     } catch (err) {
       console.error('auto-chat voice failed, falling back to text:', err.message)
@@ -76,7 +96,10 @@ export async function handleInbound(msg, attempt = 0) {
   }
 
   try {
+    await setPresence(chatJid, 'composing')
+    await sleep(typingDelay)
     await sendText(chatJid, result.reply, { auto: true, emotion: result.emotion })
+    await setPresence(chatJid, 'paused')
   } catch (err) {
     console.error('auto-chat send failed:', err.message)
   }

@@ -30,4 +30,9 @@ export const config = {
     minDelayMs: Number(process.env.BULK_MIN_DELAY_MS || 4000),
     maxDelayMs: Number(process.env.BULK_MAX_DELAY_MS || 8000),
   },
+  autochat: {
+    typingBaseMs: Number(process.env.AUTOCHAT_TYPING_BASE_MS || 1800),
+    typingMsPerChar: Number(process.env.AUTOCHAT_TYPING_MS_PER_CHAR || 55),
+    typingMaxMs: Number(process.env.AUTOCHAT_TYPING_MAX_MS || 15000),
+  },
 }

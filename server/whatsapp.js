@@ -292,6 +292,15 @@ export async function startWhatsApp() {
   }
 }
 
+export async function setPresence(jid, state) {
+  if (!sock) return
+  try {
+    await sock.sendPresenceUpdate(state, jid)
+  } catch {
+    /* presence is best-effort */
+  }
+}
+
 export async function sendText(jid, text, extra = {}) {
   if (!sock) throw new Error('WhatsApp is not connected')
   const sent = await sock.sendMessage(jid, { text })

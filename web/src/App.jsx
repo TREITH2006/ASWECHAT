@@ -360,7 +360,7 @@ function Chats({
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  const base = contacts.filter((c) => c.last_timestamp)
+  const base = contacts.filter((c) => c.watched)
   const filtered = base.filter((c) => {
     const q = search.toLowerCase()
     return !q || displayName(c).toLowerCase().includes(q) || c.jid.toLowerCase().includes(q)
@@ -394,7 +394,7 @@ function Chats({
         </div>
         <div className="chat-rows">
           {filtered.length === 0 && (
-            <div className="empty small">No recent chats. Open Contacts to start one.</div>
+            <div className="empty small">No chats yet. Add contacts from the Contacts page.</div>
           )}
           {filtered.map((c, i) => (
             <motion.button
@@ -577,6 +577,11 @@ function ContactsPage({ contacts, onOpenChat, onAdd, onQuickAdd, onToggle }) {
               </button>
               <div className="contact-toggles">
                 <Toggle
+                  label="Chats"
+                  checked={!!c.watched}
+                  onChange={(v) => onToggle(c.jid, 'watched', v)}
+                />
+                <Toggle
                   label="Auto-chat"
                   checked={!!c.auto_chat}
                   onChange={(v) => onToggle(c.jid, 'auto_chat', v)}
@@ -746,8 +751,8 @@ function Voice({
           </span>
         </div>
         <p className="hint">
-          Upload a 10–30 second voice sample (WAV, MP3, M4A, or OGG). The AI will speak replies in
-          your voice via Sarvam Instant Voice Cloning.
+          Upload a 10–30 second sample for your cloned voice, or skip it to use the preset Sarvam
+          voice. Toggle Voice on a contact to send replies as voice notes.
         </p>
         <label className="upload-box">
           <Upload size={18} />
@@ -1153,6 +1158,7 @@ export default function App() {
   const [voiceTesting, setVoiceTesting] = useState(false)
   const [bulkJob, setBulkJob] = useState(null)
   const [schedules, setSchedules] = useState([])
+  const [notify, setNotify] = useState(null)
 
   const connected = state.status === 'connected'
 
@@ -1179,6 +1185,7 @@ export default function App() {
     socket.on('state', setState)
     socket.on('bulk:progress', setBulkJob)
     socket.on('schedules:changed', refreshSchedules)
+    socket.on('message:new', setNotify)
     fetch('/api/status')
       .then((r) => r.json())
       .then(setState)
@@ -1187,8 +1194,15 @@ export default function App() {
       socket.off('state', setState)
       socket.off('bulk:progress', setBulkJob)
       socket.off('schedules:changed', refreshSchedules)
+      socket.off('message:new', setNotify)
     }
   }, [])
+
+  useEffect(() => {
+    if (!notify) return
+    const timer = setTimeout(() => setNotify(null), 8000)
+    return () => clearTimeout(timer)
+  }, [notify])
 
   async function refreshContacts() {
     const r = await fetch('/api/contacts')
@@ -1515,6 +1529,37 @@ export default function App() {
             exit={{ opacity: 0, y: 10 }}
           >
             {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {notify && (
+          <motion.div
+            className="notify"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+          >
+            <div className="notify-head">
+              <span className="notify-dot" />
+              <strong>{notify.name}</strong>
+            </div>
+            <div className="notify-text">{notify.text || 'New message'}</div>
+            <div className="notify-actions">
+              <button
+                className="btn primary small"
+                onClick={() => {
+                  toggleContact(notify.jid, 'watched', true)
+                  setNotify(null)
+                }}
+              >
+                Add to Chats
+              </button>
+              <button className="btn small" onClick={() => setNotify(null)}>
+                Dismiss
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

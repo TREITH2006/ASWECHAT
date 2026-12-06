@@ -90,7 +90,7 @@ ${rules || '- Keep replies short and natural.'}
 Return ONLY valid JSON:
 {"should_reply": true|false, "emotion": "happy|neutral|sad|angry|anxious|excited|confused|flirty", "reply": "the message to send", "reason": "short internal reason"}
 
-Set should_reply to false only for spam, scams, chain messages, or automated broadcasts. For normal greetings, small talk, or questions, reply naturally and keep the conversation going. If the other person just says hi/hey/hello, greet them back and ask how they are.`
+Set should_reply to false only for spam, scams, chain messages, or automated broadcasts. In an active conversation, always reply to the latest message — even a repeated greeting — unless it is spam or a scam. For normal greetings, small talk, or questions, reply naturally and keep the conversation going. If the other person just says hi/hey/hello, greet them back and ask how they are.`
 
   const body = {
     systemInstruction: { parts: [{ text: system }] },

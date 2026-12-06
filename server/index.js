@@ -14,6 +14,7 @@ import {
   logoutWhatsApp,
   sendText,
   checkNumber,
+  canonicalJid,
 } from './whatsapp.js'
 import { handleInbound } from './ai/autochat.js'
 import { synthesizeVoice, convertToWav, voiceSampleExists } from './ai/sarvam.js'
@@ -26,6 +27,24 @@ const bulkJobs = new Map()
 app.use(express.json({ limit: '30mb' }))
 
 onInbound((msg) => {
+  try {
+    const jid = canonicalJid(msg)
+    if (jid && !jid.endsWith('@g.us') && jid !== 'status@broadcast') {
+      const contact = db.prepare('SELECT * FROM contacts WHERE jid = ?').get(jid)
+      if (contact && !contact.watched) {
+        const last = db
+          .prepare('SELECT text FROM messages WHERE chat_jid = ? ORDER BY timestamp DESC LIMIT 1')
+          .get(jid)
+        io.emit('message:new', {
+          jid,
+          name: contact.name || contact.push_name || jid.split('@')[0],
+          text: last?.text || '',
+        })
+      }
+    }
+  } catch {
+    /* notification errors must not block auto-chat */
+  }
   handleInbound(msg).catch((err) => console.error('auto-chat:', err))
 })
 
@@ -109,6 +128,13 @@ app.patch('/api/contacts/:jid', (req, res) => {
   if (req.body?.voice_reply !== undefined) {
     sets.push('voice_reply = ?')
     vals.push(req.body.voice_reply ? 1 : 0)
+  }
+  if (req.body?.watched !== undefined) {
+    sets.push('watched = ?')
+    vals.push(req.body.watched ? 1 : 0)
+  }
+  if (req.body?.auto_chat || req.body?.voice_reply) {
+    sets.push('watched = 1')
   }
   if (!sets.length) return res.status(400).json({ error: 'nothing to update' })
   vals.push(req.params.jid)

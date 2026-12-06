@@ -3,9 +3,9 @@ import { generateReply } from './gemini.js'
 import { synthesizeVoice } from './sarvam.js'
 import { sendText, sendVoice, canonicalJid } from '../whatsapp.js'
 
-const COOLDOWN_SECONDS = 45
+const COOLDOWN_SECONDS = 5
 const DAILY_CAP = 40
-const HISTORY_LIMIT = 20
+const HISTORY_LIMIT = 10
 
 export async function handleInbound(msg, attempt = 0) {
   const chatJid = canonicalJid(msg)

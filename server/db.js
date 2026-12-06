@@ -68,6 +68,7 @@ function addColumn(table, column, definition) {
 
 addColumn('messages', 'auto', 'INTEGER DEFAULT 0')
 addColumn('messages', 'emotion', 'TEXT')
+addColumn('contacts', 'watched', 'INTEGER DEFAULT 0')
 
 // One-time cleanup: WhatsApp LID chats were stored under <lid>@lid. Move those
 // messages to the phone-number JID so they appear in the right conversation.
@@ -98,3 +99,10 @@ function migrateLidChats() {
 }
 
 migrateLidChats()
+
+// Contacts with auto-chat or voice enabled should always appear in Chats.
+try {
+  db.prepare('UPDATE contacts SET watched = 1 WHERE auto_chat = 1 OR voice_reply = 1').run()
+} catch {
+  /* ignore */
+}

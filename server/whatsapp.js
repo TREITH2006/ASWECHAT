@@ -263,6 +263,18 @@ export async function startWhatsApp() {
 
         storeMessage(msg, transcript ? { text: transcript } : {})
 
+        // Owner can stop auto-chat by texting "stop" to the contact.
+        if (msg.key.fromMe) {
+          const text = extractText(msg).trim().toLowerCase()
+          if (text === 'stop' || text === '/stop') {
+            try {
+              db.prepare('UPDATE contacts SET auto_chat = 0 WHERE jid = ?').run(canonicalJid(msg))
+            } catch {
+              /* ignore */
+            }
+          }
+        }
+
         if (!msg.key.fromMe) {
           for (const fn of inboundListeners) {
             try {

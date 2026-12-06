@@ -57,6 +57,14 @@ export async function handleInbound(msg, attempt = 0) {
   if (!chatJid || msg.key.fromMe) return
   if (chatJid.endsWith('@g.us') || chatJid === 'status@broadcast') return
 
+  const inboundText = (msg.message?.conversation || msg.message?.extendedTextMessage?.text || '')
+    .trim()
+    .toLowerCase()
+  if (inboundText === 'stop' || inboundText === '/stop') {
+    db.prepare('UPDATE contacts SET auto_chat = 0 WHERE jid = ?').run(chatJid)
+    return
+  }
+
   const contact = db.prepare('SELECT * FROM contacts WHERE jid = ?').get(chatJid)
   if (!contact?.auto_chat) return
 

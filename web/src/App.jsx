@@ -370,8 +370,10 @@ function Chats({
   search,
   setSearch,
   onToggle,
+  quickReplies,
 }) {
   const [draft, setDraft] = useState('')
+  const [quickOpen, setQuickOpen] = useState(false)
   const endRef = useRef(null)
 
   useEffect(() => {
@@ -490,7 +492,33 @@ function Chats({
               <div ref={endRef} />
             </div>
 
+            {quickOpen && (
+              <div className="quick-menu">
+                {quickReplies.length === 0 && <div className="empty small">No quick replies.</div>}
+                {quickReplies.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className="quick-item"
+                    onClick={() => {
+                      onSend(r)
+                      setQuickOpen(false)
+                    }}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
             <form className="composer" onSubmit={submit}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setQuickOpen(!quickOpen)}
+                title="Quick replies"
+              >
+                Quick
+              </button>
               <input
                 className="input"
                 placeholder="Type a message…"
@@ -1215,7 +1243,22 @@ function Schedule({ contacts, schedules, onCreate, onDelete }) {
   )
 }
 
-function SettingsPage({ state, rules, setRules, onSaveRules, onLogout }) {
+function SettingsPage({
+  state,
+  rules,
+  setRules,
+  onSaveRules,
+  onLogout,
+  quickReplies,
+  onSaveQuickReplies,
+  onReconnect,
+}) {
+  const [quickText, setQuickText] = useState((quickReplies || []).join('\n'))
+
+  useEffect(() => {
+    setQuickText((quickReplies || []).join('\n'))
+  }, [quickReplies])
+
   return (
     <div className="page">
       <header className="page-head">
@@ -1243,6 +1286,9 @@ function SettingsPage({ state, rules, setRules, onSaveRules, onLogout }) {
           <span>{state.me?.id?.split('@')[0] || '—'}</span>
         </div>
         <div className="panel-actions">
+          <button className="btn" onClick={onReconnect}>
+            <Radio size={15} /> Reconnect
+          </button>
           <button className="btn danger" onClick={onLogout}>
             <LogOut size={15} /> Unlink WhatsApp
           </button>
@@ -1277,6 +1323,34 @@ function SettingsPage({ state, rules, setRules, onSaveRules, onLogout }) {
         <div className="panel-actions">
           <button className="btn primary" onClick={onSaveRules}>
             Save rules
+          </button>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Quick replies</h2>
+        </div>
+        <p className="hint">One reply per line. These appear in the Chats composer.</p>
+        <textarea
+          className="textarea"
+          rows={5}
+          value={quickText}
+          onChange={(e) => setQuickText(e.target.value)}
+        />
+        <div className="panel-actions">
+          <button
+            className="btn primary"
+            onClick={() =>
+              onSaveQuickReplies(
+                quickText
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              )
+            }
+          >
+            Save quick replies
           </button>
         </div>
       </section>
@@ -1370,6 +1444,7 @@ export default function App() {
   const [schedules, setSchedules] = useState([])
   const [notify, setNotify] = useState(null)
   const [reports, setReports] = useState([])
+  const [quickReplies, setQuickReplies] = useState([])
 
   const connected = state.status === 'connected'
 
@@ -1455,6 +1530,11 @@ export default function App() {
     if (r.ok) setReports(await r.json())
   }
 
+  async function refreshQuickReplies() {
+    const r = await fetch('/api/quick-replies')
+    if (r.ok) setQuickReplies(await r.json())
+  }
+
   useEffect(() => {
     if (!connected) return
     refreshContacts()
@@ -1463,6 +1543,7 @@ export default function App() {
     refreshVoice()
     refreshSchedules()
     refreshReports()
+    refreshQuickReplies()
   }, [connected])
 
   useEffect(() => {
@@ -1631,6 +1712,24 @@ export default function App() {
     await refreshReports()
   }
 
+  async function saveQuickReplies(list) {
+    const r = await fetch('/api/quick-replies', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ replies: list }),
+    })
+    if (r.ok) {
+      const data = await r.json()
+      setQuickReplies(data.replies)
+      showToast('Quick replies saved')
+    }
+  }
+
+  async function reconnect() {
+    await fetch('/api/reconnect', { method: 'POST' })
+    showToast('Reconnecting…')
+  }
+
   async function logout() {
     await fetch('/api/logout', { method: 'POST' })
   }
@@ -1698,6 +1797,7 @@ export default function App() {
                   search={search}
                   setSearch={setSearch}
                   onToggle={toggleContact}
+                  quickReplies={quickReplies}
                 />
               )}
               {page === 'contacts' && (
@@ -1752,6 +1852,9 @@ export default function App() {
                   setRules={setRules}
                   onSaveRules={saveRules}
                   onLogout={logout}
+                  quickReplies={quickReplies}
+                  onSaveQuickReplies={saveQuickReplies}
+                  onReconnect={reconnect}
                 />
               )}
             </motion.div>

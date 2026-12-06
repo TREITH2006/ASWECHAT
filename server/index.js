@@ -12,6 +12,7 @@ import {
   onState,
   onInbound,
   logoutWhatsApp,
+  restartWhatsApp,
   sendText,
   sendVoice,
   checkNumber,
@@ -192,6 +193,37 @@ app.post('/api/voice/send', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
+})
+
+const DEFAULT_QUICK_REPLIES = [
+  'Hi! How are you? 😊',
+  'Okay, noted 👍',
+  'I will get back to you shortly.',
+  'Thanks! 🙏',
+]
+
+app.get('/api/quick-replies', (_req, res) => {
+  const row = db.prepare("SELECT value FROM settings WHERE key = 'quick_replies'").get()
+  let list = DEFAULT_QUICK_REPLIES
+  if (row?.value) {
+    try {
+      const parsed = JSON.parse(row.value)
+      if (Array.isArray(parsed)) list = parsed
+    } catch {
+      /* ignore */
+    }
+  }
+  res.json(list)
+})
+
+app.put('/api/quick-replies', (req, res) => {
+  const list = Array.isArray(req.body?.replies)
+    ? req.body.replies.map(String).filter(Boolean).slice(0, 20)
+    : []
+  db.prepare(
+    "INSERT INTO settings (key, value) VALUES ('quick_replies', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+  ).run(JSON.stringify(list))
+  res.json({ ok: true, replies: list })
 })
 
 app.get('/api/settings', (_req, res) => {
@@ -385,6 +417,15 @@ setInterval(() => {
   runScheduler().catch((err) => console.error('scheduler:', err))
 }, 30000)
 
+app.post('/api/reconnect', async (_req, res) => {
+  try {
+    await restartWhatsApp()
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 app.post('/api/logout', async (_req, res) => {
   await logoutWhatsApp()
   res.json({ ok: true })
@@ -417,11 +458,17 @@ if (fs.existsSync(config.webDist)) {
 }
 
 io.on('connection', (socket) => {
-  socket.emit('state', getState())
+  socket.emit('state', {
+    ...getState(),
+    keys: { gemini: !!config.gemini.apiKey, sarvam: !!config.sarvam.apiKey },
+  })
 })
 
 onState((state) => {
-  io.emit('state', state)
+  io.emit('state', {
+    ...state,
+    keys: { gemini: !!config.gemini.apiKey, sarvam: !!config.sarvam.apiKey },
+  })
 })
 
 server.listen(config.port, config.host, () => {

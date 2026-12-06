@@ -7,6 +7,22 @@ import { config } from '../config.js'
 const execFileAsync = promisify(execFile)
 const BASE = 'https://api.sarvam.ai'
 
+// Sarvam is the only voice provider. Restrict TTS/clone to Indian language codes
+// so the accent always stays Indian.
+const INDIAN_LANGUAGES = new Set([
+  'hi-IN',
+  'kn-IN',
+  'ta-IN',
+  'te-IN',
+  'ml-IN',
+  'mr-IN',
+  'bn-IN',
+  'gu-IN',
+  'pa-IN',
+  'or-IN',
+  'en-IN',
+])
+
 function apiKey() {
   if (!config.sarvam.apiKey) throw new Error('SARVAM_API_KEY is not set')
   return config.sarvam.apiKey
@@ -81,7 +97,7 @@ export async function transcribeAudio(buffer) {
 
 export async function synthesizeVoice(text, { samplePath, language } = {}) {
   const sample = samplePath || config.sarvam.samplePath
-  const lang = language && language !== 'auto' ? language : config.sarvam.ttsLanguage
+  const lang = INDIAN_LANGUAGES.has(language) ? language : config.sarvam.ttsLanguage
   let wav
 
   if (fs.existsSync(sample)) {

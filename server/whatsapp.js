@@ -239,10 +239,11 @@ export async function startWhatsApp() {
             /* ignore */
           }
         } else if (!reconnectTimer) {
+          const qrRefsEnded = lastDisconnect?.error?.message?.includes('QR refs attempts ended')
           reconnectTimer = setTimeout(() => {
             reconnectTimer = null
             startWhatsApp().catch(() => {})
-          }, 3000)
+          }, qrRefsEnded ? 2000 : 3000)
         }
       }
     })
@@ -362,6 +363,21 @@ export async function checkNumber(phone) {
   }
 }
 
+export async function restartWhatsApp() {
+  try {
+    if (sock) sock.end(undefined)
+  } catch {
+    /* ignore */
+  }
+  sock = null
+  starting = false
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+  await startWhatsApp()
+}
+
 export async function logoutWhatsApp() {
   try {
     if (sock) await sock.logout()
@@ -379,3 +395,10 @@ export async function logoutWhatsApp() {
 export function getSocket() {
   return sock
 }
+
+// Watchdog: if the socket is stuck disconnected, try to bring it back.
+setInterval(() => {
+  if (state.status === 'disconnected' && !starting && !reconnectTimer) {
+    startWhatsApp().catch(() => {})
+  }
+}, 30000)

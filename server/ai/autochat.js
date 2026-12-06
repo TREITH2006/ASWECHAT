@@ -8,7 +8,7 @@ import { sendText, sendVoice, canonicalJid, setPresence } from '../whatsapp.js'
 const COOLDOWN_SECONDS = 5
 const DAILY_CAP = Number(process.env.AUTOCHAT_DAILY_CAP || 100)
 const HISTORY_LIMIT = 10
-const MAX_CONCURRENT = 5
+const MAX_CONCURRENT = Number(process.env.AUTOCHAT_MAX_CONCURRENT || 5)
 
 let active = 0
 const waiters = []

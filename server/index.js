@@ -13,6 +13,7 @@ import {
   onInbound,
   logoutWhatsApp,
   sendText,
+  sendVoice,
   checkNumber,
   canonicalJid,
 } from './whatsapp.js'
@@ -174,6 +175,19 @@ app.post('/api/send', async (req, res) => {
   if (!jid || !text) return res.status(400).json({ error: 'jid and text are required' })
   try {
     const sent = await sendText(jid, text)
+    res.json({ ok: true, id: sent?.key?.id || null })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.post('/api/voice/send', async (req, res) => {
+  const jid = String(req.body?.jid || '')
+  const text = String(req.body?.text || '').trim()
+  if (!jid || !text) return res.status(400).json({ error: 'jid and text are required' })
+  try {
+    const ogg = await synthesizeVoice(text)
+    const sent = await sendVoice(jid, ogg, { auto: false })
     res.json({ ok: true, id: sent?.key?.id || null })
   } catch (err) {
     res.status(500).json({ error: err.message })

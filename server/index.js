@@ -213,7 +213,7 @@ app.post('/api/voice/sample', async (req, res) => {
   }
 
   try {
-    const wav = await convertToWav(buffer)
+    const wav = await convertToWav(buffer, { maxSeconds: 15 })
     fs.mkdirSync(config.sarvam.voiceDir, { recursive: true })
     fs.writeFileSync(config.sarvam.samplePath, wav)
     db.prepare(

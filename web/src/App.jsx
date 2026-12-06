@@ -894,7 +894,17 @@ function Voice({
       recorder.start()
       setRecording(true)
       setRecordSeconds(0)
-      timerRef.current = setInterval(() => setRecordSeconds((s) => s + 1), 1000)
+      timerRef.current = setInterval(() => {
+        setRecordSeconds((s) => {
+          const next = s + 1
+          if (next >= 15) {
+            clearInterval(timerRef.current)
+            recorderRef.current?.stop()
+            return 15
+          }
+          return next
+        })
+      }, 1000)
     } catch (err) {
       alert('Microphone access failed: ' + err.message)
     }
@@ -937,8 +947,8 @@ function Voice({
           </span>
         </div>
         <p className="hint">
-          Upload a 10–30 second sample for your cloned voice, or skip it to use the preset Sarvam
-          voice. Toggle Voice on a contact to send replies as voice notes.
+          Upload or record a 10–15 second sample (Sarvam's limit). Longer samples are trimmed
+          automatically. Toggle Voice on a contact to send replies as voice notes.
         </p>
         <label className="upload-box">
           <Upload size={18} />

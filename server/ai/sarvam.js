@@ -17,12 +17,15 @@ function tmpPath(ext) {
   return path.join(config.dataDir, `tmp-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`)
 }
 
-export async function convertToWav(buffer) {
+export async function convertToWav(buffer, { maxSeconds } = {}) {
   const input = tmpPath('in')
   const output = tmpPath('wav')
   fs.writeFileSync(input, buffer)
   try {
-    await execFileAsync('ffmpeg', ['-y', '-loglevel', 'error', '-i', input, '-ar', '16000', '-ac', '1', output])
+    const args = ['-y', '-loglevel', 'error', '-i', input]
+    if (maxSeconds) args.push('-t', String(maxSeconds))
+    args.push('-ar', '16000', '-ac', '1', output)
+    await execFileAsync('ffmpeg', args)
     return fs.readFileSync(output)
   } finally {
     fs.rmSync(input, { force: true })
@@ -82,8 +85,10 @@ export async function synthesizeVoice(text, { samplePath, language } = {}) {
   let wav
 
   if (fs.existsSync(sample)) {
+    // Sarvam's clone endpoint accepts at most 15 seconds of reference audio.
+    const sampleWav = await convertToWav(fs.readFileSync(sample), { maxSeconds: 15 })
     const form = new FormData()
-    form.append('ref_audio', new Blob([fs.readFileSync(sample)], { type: 'audio/wav' }), 'sample.wav')
+    form.append('ref_audio', new Blob([sampleWav], { type: 'audio/wav' }), 'sample.wav')
     form.append('text', text)
     form.append('name', 'AsWeChat Voice')
     form.append('target_language_code', lang)

@@ -40,6 +40,21 @@ const STATUS_LABELS = {
   logged_out: 'Logged out',
 }
 
+const LANGUAGES = [
+  ['auto', 'Auto'],
+  ['hi-IN', 'हिंदी'],
+  ['kn-IN', 'ಕನ್ನಡ'],
+  ['te-IN', 'తెలుగు'],
+  ['ta-IN', 'தமிழ்'],
+  ['ml-IN', 'മലയാളം'],
+  ['mr-IN', 'मराठी'],
+  ['bn-IN', 'বাংলা'],
+  ['gu-IN', 'ગુજરાતી'],
+  ['pa-IN', 'ਪੰਜਾਬੀ'],
+  ['or-IN', 'ଓଡ଼ିଆ'],
+  ['en-IN', 'English'],
+]
+
 const NAV = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'chats', label: 'Chats', icon: MessageSquare },
@@ -433,6 +448,18 @@ function Chats({
                 <div className="row-sub">{selected.jid.split('@')[0]}</div>
               </div>
               <div className="chat-toggles">
+                <select
+                  className="select lang-select"
+                  value={selected.language || 'auto'}
+                  onChange={(e) => onToggle(selected.jid, 'language', e.target.value)}
+                  title="Reply language"
+                >
+                  {LANGUAGES.map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
                 <Toggle
                   label="Auto-chat"
                   checked={!!selected.auto_chat}
@@ -576,6 +603,18 @@ function ContactsPage({ contacts, onOpenChat, onAdd, onQuickAdd, onToggle }) {
                 </div>
               </button>
               <div className="contact-toggles">
+                <select
+                  className="select lang-select"
+                  value={c.language || 'auto'}
+                  onChange={(e) => onToggle(c.jid, 'language', e.target.value)}
+                  title="Reply language"
+                >
+                  {LANGUAGES.map(([v, label]) => (
+                    <option key={v} value={v}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
                 <Toggle
                   label="Chats"
                   checked={!!c.watched}
@@ -1293,7 +1332,13 @@ export default function App() {
   }
 
   async function toggleContact(jid, field, value) {
-    setContacts((cs) => cs.map((c) => (c.jid === jid ? { ...c, [field]: value ? 1 : 0 } : c)))
+    setContacts((cs) =>
+      cs.map((c) =>
+        c.jid === jid
+          ? { ...c, [field]: typeof value === 'boolean' ? (value ? 1 : 0) : value }
+          : c,
+      ),
+    )
     await fetch(`/api/contacts/${encodeURIComponent(jid)}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -1403,6 +1448,8 @@ export default function App() {
   function openChat(jid) {
     setSelectedJid(jid)
     setPage('chats')
+    const contact = contacts.find((c) => c.jid === jid)
+    if (contact && !contact.watched) toggleContact(jid, 'watched', true)
   }
 
   if (!connected) {

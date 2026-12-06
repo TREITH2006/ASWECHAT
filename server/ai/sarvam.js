@@ -76,8 +76,9 @@ export async function transcribeAudio(buffer) {
   return { transcript: data.transcript || '', language: data.language_code || null }
 }
 
-export async function synthesizeVoice(text, { samplePath } = {}) {
+export async function synthesizeVoice(text, { samplePath, language } = {}) {
   const sample = samplePath || config.sarvam.samplePath
+  const lang = language && language !== 'auto' ? language : config.sarvam.ttsLanguage
   let wav
 
   if (fs.existsSync(sample)) {
@@ -85,7 +86,7 @@ export async function synthesizeVoice(text, { samplePath } = {}) {
     form.append('ref_audio', new Blob([fs.readFileSync(sample)], { type: 'audio/wav' }), 'sample.wav')
     form.append('text', text)
     form.append('name', 'AsWeChat Voice')
-    form.append('target_language_code', config.sarvam.ttsLanguage)
+    form.append('target_language_code', lang)
 
     const res = await fetch(`${BASE}/voices/clone`, {
       method: 'POST',
@@ -102,7 +103,7 @@ export async function synthesizeVoice(text, { samplePath } = {}) {
       headers: { 'api-subscription-key': apiKey(), 'Content-Type': 'application/json' },
       body: JSON.stringify({
         inputs: [text],
-        target_language_code: config.sarvam.ttsLanguage,
+        target_language_code: lang,
         speaker: config.sarvam.ttsSpeaker,
         model: config.sarvam.ttsModel,
       }),

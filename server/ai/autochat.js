@@ -38,6 +38,7 @@ export async function handleInbound(msg, attempt = 0) {
       contactName: contact.name || contact.push_name || chatJid.split('@')[0],
       history,
       rules,
+      language: contact.language || 'auto',
     })
   } catch (err) {
     console.error('auto-chat generate failed:', err.message)
@@ -66,7 +67,7 @@ export async function handleInbound(msg, attempt = 0) {
 
   if (contact.voice_reply) {
     try {
-      const ogg = await synthesizeVoice(result.reply)
+      const ogg = await synthesizeVoice(result.reply, { language: contact.language || 'auto' })
       await sendVoice(chatJid, ogg, { auto: true, emotion: result.emotion })
       return
     } catch (err) {

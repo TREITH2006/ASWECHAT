@@ -137,6 +137,10 @@ app.patch('/api/contacts/:jid', (req, res) => {
     sets.push('language = ?')
     vals.push(String(req.body.language))
   }
+  if (req.body?.gender !== undefined) {
+    sets.push('gender = ?')
+    vals.push(String(req.body.gender))
+  }
   if (req.body?.auto_chat || req.body?.voice_reply) {
     sets.push('watched = 1')
   }

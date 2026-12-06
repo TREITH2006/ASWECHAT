@@ -70,6 +70,7 @@ addColumn('messages', 'auto', 'INTEGER DEFAULT 0')
 addColumn('messages', 'emotion', 'TEXT')
 addColumn('contacts', 'watched', 'INTEGER DEFAULT 0')
 addColumn('contacts', 'language', "TEXT DEFAULT 'auto'")
+addColumn('contacts', 'gender', "TEXT DEFAULT 'unknown'")
 
 // One-time cleanup: WhatsApp LID chats were stored under <lid>@lid. Move those
 // messages to the phone-number JID so they appear in the right conversation.

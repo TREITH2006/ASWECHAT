@@ -24,6 +24,7 @@ import {
   Loader2,
   ChevronRight,
   CalendarPlus,
+  Square,
 } from 'lucide-react'
 import Lenis from 'lenis'
 import Logo from './components/Logo.jsx'
@@ -639,13 +640,42 @@ function ContactsPage({ contacts, onOpenChat, onAdd, onQuickAdd, onToggle }) {
   )
 }
 
-function AutoChat({ contacts, rules, setRules, onSaveRules, onToggle, onGoContacts }) {
+function LiveChat({ jid, lastMessageAt }) {
+  const [messages, setMessages] = useState([])
+
+  useEffect(() => {
+    if (!jid) return
+    fetch(`/api/messages/${encodeURIComponent(jid)}`)
+      .then((r) => r.json())
+      .then(setMessages)
+      .catch(() => {})
+  }, [jid, lastMessageAt])
+
+  return (
+    <div className="live-chat">
+      {messages.length === 0 && <div className="empty">No messages yet.</div>}
+      {messages.slice(-12).map((m) => (
+        <div key={m.id} className={`bubble ${m.from_me ? 'mine' : 'theirs'}`}>
+          <div className="bubble-text">{m.text || `[${m.type}]`}</div>
+          <div className="bubble-time">
+            {m.auto ? <span className="ai-tag">AI</span> : null}
+            {fmtTime(m.timestamp)}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function AutoChat({ contacts, rules, setRules, onSaveRules, onToggle, onGoContacts, lastMessageAt }) {
   const [q, setQ] = useState('')
+  const [selectedJid, setSelectedJid] = useState(null)
   const enabled = contacts.filter((c) => c.auto_chat)
   const filtered = enabled.filter((c) => {
     const s = q.toLowerCase()
     return !s || displayName(c).toLowerCase().includes(s) || c.jid.includes(s)
   })
+  const selected = enabled.find((c) => c.jid === selectedJid)
   return (
     <div className="page">
       <header className="page-head">
@@ -722,6 +752,19 @@ function AutoChat({ contacts, rules, setRules, onSaveRules, onToggle, onGoContac
                 <div className="row-title">{displayName(c)}</div>
                 <div className="row-sub">{c.jid.split('@')[0]}</div>
               </div>
+              <select
+                className="select select-sm"
+                value={c.gender || 'unknown'}
+                onChange={(e) => onToggle(c.jid, 'gender', e.target.value)}
+                title="Contact gender"
+              >
+                <option value="unknown">—</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+              <button className="link" onClick={() => setSelectedJid(c.jid)}>
+                Live
+              </button>
               <Toggle
                 label="Auto-chat"
                 checked={!!c.auto_chat}
@@ -730,6 +773,18 @@ function AutoChat({ contacts, rules, setRules, onSaveRules, onToggle, onGoContac
             </motion.div>
           ))}
         </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Live conversation</h2>
+          {selected && <span className="muted">{displayName(selected)}</span>}
+        </div>
+        {selected ? (
+          <LiveChat jid={selected.jid} lastMessageAt={lastMessageAt} />
+        ) : (
+          <div className="empty">Tap Live on a person to see the conversation.</div>
+        )}
       </section>
     </div>
   )
@@ -747,6 +802,12 @@ function Voice({
   const [fileName, setFileName] = useState('')
   const [testText, setTestText] = useState('Hello, this is my cloned voice.')
   const [audioUrl, setAudioUrl] = useState(null)
+  const [pendingAudio, setPendingAudio] = useState(null)
+  const [recording, setRecording] = useState(false)
+  const [recordSeconds, setRecordSeconds] = useState(0)
+  const recorderRef = useRef(null)
+  const chunksRef = useRef([])
+  const timerRef = useRef(null)
   const [q, setQ] = useState('')
   const enabled = contacts.filter((c) => c.voice_reply)
   const filtered = enabled.filter((c) => {
@@ -759,8 +820,48 @@ function Voice({
     if (!f) return
     setFileName(f.name)
     const reader = new FileReader()
-    reader.onload = () => onUploadSample(reader.result)
+    reader.onload = () => setPendingAudio(reader.result)
     reader.readAsDataURL(f)
+  }
+
+  async function startRecording() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const recorder = new MediaRecorder(stream)
+      recorderRef.current = recorder
+      chunksRef.current = []
+      recorder.ondataavailable = (e) => {
+        if (e.data.size) chunksRef.current.push(e.data)
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: 'audio/webm' })
+        const reader = new FileReader()
+        reader.onload = () => {
+          setPendingAudio(reader.result)
+          setFileName('recorded sample')
+        }
+        reader.readAsDataURL(blob)
+        stream.getTracks().forEach((t) => t.stop())
+        setRecording(false)
+        clearInterval(timerRef.current)
+      }
+      recorder.start()
+      setRecording(true)
+      setRecordSeconds(0)
+      timerRef.current = setInterval(() => setRecordSeconds((s) => s + 1), 1000)
+    } catch (err) {
+      alert('Microphone access failed: ' + err.message)
+    }
+  }
+
+  function stopRecording() {
+    recorderRef.current?.stop()
+  }
+
+  async function clone() {
+    if (!pendingAudio) return
+    await onUploadSample(pendingAudio)
+    setPendingAudio(null)
   }
 
   async function test() {
@@ -798,6 +899,20 @@ function Voice({
           <span>{fileName || 'Choose a voice sample'}</span>
           <input type="file" accept="audio/*" onChange={handleFile} hidden />
         </label>
+        <div className="voice-actions">
+          {!recording ? (
+            <button className="btn" onClick={startRecording}>
+              <Mic size={15} /> Record sample
+            </button>
+          ) : (
+            <button className="btn danger" onClick={stopRecording}>
+              <Square size={15} /> Stop ({recordSeconds}s)
+            </button>
+          )}
+          <button className="btn primary" onClick={clone} disabled={!pendingAudio}>
+            <CheckCircle2 size={15} /> Clone voice
+          </button>
+        </div>
         {voiceStatus?.configured && (
           <div className="voice-ready">
             <CheckCircle2 size={14} /> Voice sample saved
@@ -1527,6 +1642,7 @@ export default function App() {
                   onSaveRules={saveRules}
                   onToggle={toggleContact}
                   onGoContacts={() => setPage('contacts')}
+                  lastMessageAt={state.lastMessageAt}
                 />
               )}
               {page === 'voice' && (

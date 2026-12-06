@@ -257,6 +257,28 @@
   margin-top: 2px;
 }
 
+/* ---------- auto-chat live view ---------- */
+.live-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 380px;
+  overflow-y: auto;
+  padding: 8px 4px;
+}
+
+.select-sm {
+  padding: 6px 8px;
+  font-size: 12px;
+  width: auto;
+}
+
+.voice-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* ---------- voice ---------- */
 .upload-box {
   display: flex;

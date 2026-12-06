@@ -68,8 +68,19 @@ const upsertContactStmt = db.prepare(`
 `)
 
 const insertMessageStmt = db.prepare(`
-  INSERT OR REPLACE INTO messages (id, chat_jid, sender_jid, from_me, type, text, media_path, timestamp, raw, auto, emotion)
+  INSERT INTO messages (id, chat_jid, sender_jid, from_me, type, text, media_path, timestamp, raw, auto, emotion)
   VALUES (@id, @chat_jid, @sender_jid, @from_me, @type, @text, @media_path, @timestamp, @raw, @auto, @emotion)
+  ON CONFLICT(id) DO UPDATE SET
+    chat_jid = excluded.chat_jid,
+    sender_jid = excluded.sender_jid,
+    from_me = excluded.from_me,
+    type = excluded.type,
+    text = CASE WHEN excluded.text != '' THEN excluded.text ELSE messages.text END,
+    media_path = COALESCE(excluded.media_path, messages.media_path),
+    timestamp = excluded.timestamp,
+    raw = excluded.raw,
+    auto = MAX(messages.auto, excluded.auto),
+    emotion = COALESCE(messages.emotion, excluded.emotion)
 `)
 
 function extractText(msg) {

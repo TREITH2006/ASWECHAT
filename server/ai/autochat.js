@@ -5,7 +5,7 @@ import { synthesizeVoice } from './sarvam.js'
 import { sendText, sendVoice, canonicalJid, setPresence } from '../whatsapp.js'
 
 const COOLDOWN_SECONDS = 5
-const DAILY_CAP = 40
+const DAILY_CAP = Number(process.env.AUTOCHAT_DAILY_CAP || 100)
 const HISTORY_LIMIT = 10
 
 function sleep(ms) {
@@ -54,6 +54,7 @@ export async function handleInbound(msg, attempt = 0) {
       history,
       rules,
       language: contact.language || 'auto',
+      gender: contact.gender || 'unknown',
     })
   } catch (err) {
     console.error('auto-chat generate failed:', err.message)

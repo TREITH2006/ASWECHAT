@@ -16,7 +16,7 @@ import {
   checkNumber,
   canonicalJid,
 } from './whatsapp.js'
-import { handleInbound } from './ai/autochat.js'
+import { handleInbound, onReport } from './ai/autochat.js'
 import { synthesizeVoice, convertToWav, voiceSampleExists } from './ai/sarvam.js'
 
 const app = express()
@@ -46,6 +46,10 @@ onInbound((msg) => {
     /* notification errors must not block auto-chat */
   }
   handleInbound(msg).catch((err) => console.error('auto-chat:', err))
+})
+
+onReport((report) => {
+  io.emit('report:new', report)
 })
 
 app.get('/api/status', (_req, res) => {
@@ -317,6 +321,25 @@ app.post('/api/schedules', (req, res) => {
 app.delete('/api/schedules/:id', (req, res) => {
   db.prepare('DELETE FROM schedules WHERE id = ?').run(req.params.id)
   io.emit('schedules:changed')
+  res.json({ ok: true })
+})
+
+/* ---------------- red-flag reports ---------------- */
+
+app.get('/api/reports', (_req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT r.*, c.name, c.push_name FROM reports r
+       LEFT JOIN contacts c ON c.jid = r.chat_jid
+       ORDER BY r.created_at DESC LIMIT 200`,
+    )
+    .all()
+  res.json(rows)
+})
+
+app.delete('/api/reports/:id', (req, res) => {
+  db.prepare('DELETE FROM reports WHERE id = ?').run(req.params.id)
+  io.emit('reports:changed')
   res.json({ ok: true })
 })
 

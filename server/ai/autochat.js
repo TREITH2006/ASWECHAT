@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { db } from '../db.js'
 import { config } from '../config.js'
 import { generateReply } from './gemini.js'
@@ -7,6 +8,35 @@ import { sendText, sendVoice, canonicalJid, setPresence } from '../whatsapp.js'
 const COOLDOWN_SECONDS = 5
 const DAILY_CAP = Number(process.env.AUTOCHAT_DAILY_CAP || 100)
 const HISTORY_LIMIT = 10
+const MAX_CONCURRENT = 5
+
+let active = 0
+const waiters = []
+const reportListeners = new Set()
+
+export function onReport(fn) {
+  reportListeners.add(fn)
+  return () => reportListeners.delete(fn)
+}
+
+function withSlot(fn) {
+  return new Promise((resolve, reject) => {
+    const run = async () => {
+      active++
+      try {
+        resolve(await fn())
+      } catch (err) {
+        reject(err)
+      } finally {
+        active--
+        const next = waiters.shift()
+        if (next) next()
+      }
+    }
+    if (active < MAX_CONCURRENT) run()
+    else waiters.push(run)
+  })
+}
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms))
@@ -49,19 +79,51 @@ export async function handleInbound(msg, attempt = 0) {
 
   let result
   try {
-    result = await generateReply({
-      contactName: contact.name || contact.push_name || chatJid.split('@')[0],
-      history,
-      rules,
-      language: contact.language || 'auto',
-      gender: contact.gender || 'unknown',
-    })
+    result = await withSlot(() =>
+      generateReply({
+        contactName: contact.name || contact.push_name || chatJid.split('@')[0],
+        history,
+        rules,
+        language: contact.language || 'auto',
+        gender: contact.gender || 'unknown',
+      }),
+    )
   } catch (err) {
     console.error('auto-chat generate failed:', err.message)
     if (attempt < 3) {
       setTimeout(() => {
         handleInbound(msg, attempt + 1).catch(() => {})
       }, 5000 * (attempt + 1))
+    }
+    return
+  }
+
+  if (result.red_flag) {
+    const id = crypto.randomUUID()
+    db.prepare(
+      'INSERT INTO reports (id, chat_jid, message_id, category, reason, text) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(id, chatJid, msg.key.id, result.red_flag, result.red_flag_reason, result.reply || '')
+    db.prepare(
+      `INSERT INTO auto_state (chat_jid, last_message_id, last_reply_at, replies_today, day)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(chat_jid) DO UPDATE SET
+         last_message_id = excluded.last_message_id,
+         last_reply_at = excluded.last_reply_at`,
+    ).run(chatJid, msg.key.id, now, repliesToday, today)
+    const report = {
+      id,
+      chat_jid: chatJid,
+      category: result.red_flag,
+      reason: result.red_flag_reason,
+      text: result.reply || '',
+      name: contact.name || contact.push_name || chatJid.split('@')[0],
+    }
+    for (const fn of reportListeners) {
+      try {
+        fn(report)
+      } catch {
+        /* ignore */
+      }
     }
     return
   }

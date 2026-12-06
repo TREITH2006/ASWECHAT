@@ -97,11 +97,21 @@ export async function generateReply({ contactName, history, rules, language, gen
       ? `Reply in ${LANGUAGE_NAMES[language] || language}.`
       : 'Reply in the same language as the conversation (detect it from the recent messages).'
 
+  const nowIst = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
   const system = `You are replying on behalf of the account owner in a WhatsApp conversation with "${contactName}".
 
 Write like a real person: natural, warm, and concise. Match the language and tone of the conversation. Keep replies to 1-3 short sentences unless the conversation clearly needs more. Ask a light follow-up question when it fits naturally.
 
 ${langLine}
+Current date and time (IST): ${nowIst}. Be aware of the time of day: use good morning/afternoon/evening/night appropriately, and if it is late night (11 PM–6 AM), react naturally (e.g., "why are you still awake?") instead of a generic greeting.
 Most users are Indian; prefer natural Indian language / Hinglish when the conversation uses it. Use 1-2 natural emojis in each reply.
 
 Be respectful and culturally appropriate. ${
@@ -116,9 +126,9 @@ STRICT RULES from the owner (highest priority, must follow):
 ${rules || '- Keep replies short and natural.'}
 
 Return ONLY valid JSON:
-{"should_reply": true|false, "emotion": "happy|neutral|sad|angry|anxious|excited|confused|flirty", "gender": "male|female|unknown", "language": "hi-IN|kn-IN|ta-IN|te-IN|ml-IN|mr-IN|bn-IN|gu-IN|pa-IN|or-IN|en-IN", "reply": "the message to send", "reason": "short internal reason"}
+{"should_reply": true|false, "emotion": "happy|neutral|sad|angry|anxious|excited|confused|flirty", "gender": "male|female|unknown", "language": "hi-IN|kn-IN|ta-IN|te-IN|ml-IN|mr-IN|bn-IN|gu-IN|pa-IN|or-IN|en-IN", "red_flag": null|"spam"|"scam"|"abuse"|"threat"|"harassment"|"other", "red_flag_reason": "short reason", "reply": "the message to send", "reason": "short internal reason"}
 
-Set should_reply to false only for spam, scams, chain messages, or automated broadcasts. In an active conversation, always reply to the latest message — even a repeated greeting — unless it is spam or a scam. For normal greetings, small talk, or questions, reply naturally and keep the conversation going. If the other person just says hi/hey/hello, greet them back and ask how they are.`
+Set should_reply to false only for spam, scams, chain messages, or automated broadcasts. If the message is spam, a scam, abuse, threats, harassment, or unsafe, set red_flag to the category and should_reply to false. Otherwise red_flag is null. In an active conversation, always reply to the latest message — even a repeated greeting — unless it is spam or a scam. For normal greetings, small talk, or questions, reply naturally and keep the conversation going. If the other person just says hi/hey/hello, greet them back and ask how they are.`
 
   const body = {
     systemInstruction: { parts: [{ text: system }] },
@@ -148,6 +158,8 @@ Set should_reply to false only for spam, scams, chain messages, or automated bro
           emotion: String(parsed.emotion || 'neutral'),
           gender: ['male', 'female', 'unknown'].includes(parsed.gender) ? parsed.gender : 'unknown',
           language: String(parsed.language || ''),
+          red_flag: parsed.red_flag || null,
+          red_flag_reason: String(parsed.red_flag_reason || ''),
           reply: String(parsed.reply || '').trim(),
           reason: String(parsed.reason || ''),
           model,

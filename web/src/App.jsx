@@ -25,6 +25,7 @@ import {
   ChevronRight,
   CalendarPlus,
   Square,
+  ShieldAlert,
 } from 'lucide-react'
 import Lenis from 'lenis'
 import Logo from './components/Logo.jsx'
@@ -61,6 +62,7 @@ const NAV = [
   { id: 'chats', label: 'Chats', icon: MessageSquare },
   { id: 'contacts', label: 'Contacts', icon: Users },
   { id: 'autochat', label: 'Auto-chat', icon: Zap },
+  { id: 'reports', label: 'Reports', icon: ShieldAlert },
   { id: 'voice', label: 'AI Voice', icon: Mic },
   { id: 'bulk', label: 'Bulk', icon: Send },
   { id: 'schedule', label: 'Schedule', icon: CalendarClock },
@@ -790,6 +792,50 @@ function AutoChat({ contacts, rules, setRules, onSaveRules, onToggle, onGoContac
   )
 }
 
+function ReportsPage({ reports, onDismiss }) {
+  return (
+    <div className="page">
+      <header className="page-head">
+        <div>
+          <span className="eyebrow">
+            <ShieldAlert size={12} /> Safety
+          </span>
+          <h1>Reports</h1>
+          <p>Red flags detected in auto-chat conversations.</p>
+        </div>
+        <span className="badge">{reports.length} open</span>
+      </header>
+
+      <section className="panel">
+        <div className="list">
+          {reports.length === 0 && <div className="empty">No red flags. All clear.</div>}
+          {reports.map((r) => (
+            <div key={r.id} className="report-row">
+              <div className="report-icon">
+                <ShieldAlert size={16} />
+              </div>
+              <div className="row-main">
+                <div className="row-title">
+                  {r.name || r.push_name || r.chat_jid.split('@')[0]} ·{' '}
+                  <span className="report-cat">{r.category}</span>
+                </div>
+                <div className="row-sub">{r.reason || 'Flagged by AI'}</div>
+                {r.text && <div className="report-text">{r.text}</div>}
+                <div className="row-meta">
+                  {new Date(r.created_at * 1000).toLocaleString()}
+                </div>
+              </div>
+              <button className="icon-btn" onClick={() => onDismiss(r.id)}>
+                <Trash2 size={15} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+
 function Voice({
   contacts,
   onToggle,
@@ -1313,6 +1359,7 @@ export default function App() {
   const [bulkJob, setBulkJob] = useState(null)
   const [schedules, setSchedules] = useState([])
   const [notify, setNotify] = useState(null)
+  const [reports, setReports] = useState([])
 
   const connected = state.status === 'connected'
 
@@ -1340,6 +1387,11 @@ export default function App() {
     socket.on('bulk:progress', setBulkJob)
     socket.on('schedules:changed', refreshSchedules)
     socket.on('message:new', setNotify)
+    socket.on('report:new', (report) => {
+      setReports((rs) => [report, ...rs])
+      showToast(`Red flag (${report.category}) from ${report.name}`)
+    })
+    socket.on('reports:changed', refreshReports)
     fetch('/api/status')
       .then((r) => r.json())
       .then(setState)
@@ -1349,6 +1401,8 @@ export default function App() {
       socket.off('bulk:progress', setBulkJob)
       socket.off('schedules:changed', refreshSchedules)
       socket.off('message:new', setNotify)
+      socket.off('report:new')
+      socket.off('reports:changed', refreshReports)
     }
   }, [])
 
@@ -1386,6 +1440,11 @@ export default function App() {
     if (r.ok) setSchedules(await r.json())
   }
 
+  async function refreshReports() {
+    const r = await fetch('/api/reports')
+    if (r.ok) setReports(await r.json())
+  }
+
   useEffect(() => {
     if (!connected) return
     refreshContacts()
@@ -1393,6 +1452,7 @@ export default function App() {
     refreshSettings()
     refreshVoice()
     refreshSchedules()
+    refreshReports()
   }, [connected])
 
   useEffect(() => {
@@ -1556,6 +1616,11 @@ export default function App() {
     await refreshSchedules()
   }
 
+  async function dismissReport(id) {
+    await fetch(`/api/reports/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    await refreshReports()
+  }
+
   async function logout() {
     await fetch('/api/logout', { method: 'POST' })
   }
@@ -1644,6 +1709,9 @@ export default function App() {
                   onGoContacts={() => setPage('contacts')}
                   lastMessageAt={state.lastMessageAt}
                 />
+              )}
+              {page === 'reports' && (
+                <ReportsPage reports={reports} onDismiss={dismissReport} />
               )}
               {page === 'voice' && (
                 <Voice

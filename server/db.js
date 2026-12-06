@@ -56,6 +56,16 @@ CREATE TABLE IF NOT EXISTS schedules (
   created_at INTEGER DEFAULT (unixepoch()),
   sent_at INTEGER
 );
+
+CREATE TABLE IF NOT EXISTS reports (
+  id TEXT PRIMARY KEY,
+  chat_jid TEXT NOT NULL,
+  message_id TEXT,
+  category TEXT,
+  reason TEXT,
+  text TEXT,
+  created_at INTEGER DEFAULT (unixepoch())
+);
 `)
 
 function addColumn(table, column, definition) {

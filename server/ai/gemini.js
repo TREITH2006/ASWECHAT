@@ -2,6 +2,16 @@ import { config } from '../config.js'
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models'
 
+const MODEL_CHAIN = [
+  config.gemini.model,
+  'gemini-3.5-flash-lite',
+  'gemini-flash-latest',
+  'gemini-3.6-flash',
+  'gemini-3.7-flash',
+  'gemini-3.8-flash',
+  'gemini-2.5-flash-lite',
+].filter((m, i, arr) => m && arr.indexOf(m) === i)
+
 function buildContents(history) {
   const items = history
     .filter((m) => m.text && String(m.text).trim())
@@ -32,6 +42,32 @@ function safeJson(text) {
   } catch {
     return {}
   }
+}
+
+async function callModel(model, body) {
+  const res = await fetch(`${API}/${model}:generateContent?key=${config.gemini.apiKey}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
+  })
+  const raw = await res.text()
+  if (!res.ok) {
+    const err = new Error(`Gemini ${model} ${res.status}: ${raw.slice(0, 200)}`)
+    err.status = res.status
+    throw err
+  }
+  return JSON.parse(raw)
+}
+
+function isRetryable(err) {
+  return (
+    err?.status === 503 ||
+    err?.status === 429 ||
+    err?.status === 500 ||
+    err?.name === 'TimeoutError' ||
+    err?.name === 'AbortError'
+  )
 }
 
 export async function generateReply({ contactName, history, rules }) {
@@ -66,34 +102,36 @@ Set should_reply to false only for spam, scams, chain messages, or automated bro
     },
   }
 
-  const res = await fetch(`${API}/${config.gemini.model}:generateContent?key=${config.gemini.apiKey}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  })
+  let lastError = null
 
-  const raw = await res.text()
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${raw.slice(0, 300)}`)
-
-  let data
-  try {
-    data = JSON.parse(raw)
-  } catch {
-    throw new Error('Gemini returned invalid JSON')
+  for (const model of MODEL_CHAIN) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const data = await callModel(model, body)
+        const parts = data.candidates?.[0]?.content?.parts || []
+        const text = parts
+          .filter((p) => p.text && !p.thought)
+          .map((p) => p.text)
+          .join('')
+          .trim()
+        const parsed = safeJson(text)
+        return {
+          should_reply: !!parsed.should_reply,
+          emotion: String(parsed.emotion || 'neutral'),
+          reply: String(parsed.reply || '').trim(),
+          reason: String(parsed.reason || ''),
+          model,
+        }
+      } catch (err) {
+        lastError = err
+        if (isRetryable(err) && attempt === 0) {
+          await new Promise((r) => setTimeout(r, 900))
+          continue
+        }
+        break
+      }
+    }
   }
 
-  const parts = data.candidates?.[0]?.content?.parts || []
-  const text = parts
-    .filter((p) => p.text && !p.thought)
-    .map((p) => p.text)
-    .join('')
-    .trim()
-
-  const parsed = safeJson(text)
-  return {
-    should_reply: !!parsed.should_reply,
-    emotion: String(parsed.emotion || 'neutral'),
-    reply: String(parsed.reply || '').trim(),
-    reason: String(parsed.reason || ''),
-  }
+  throw lastError || new Error('All Gemini models failed')
 }

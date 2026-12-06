@@ -26,7 +26,6 @@ import {
   CalendarPlus,
 } from 'lucide-react'
 import Lenis from 'lenis'
-import gsap from 'gsap'
 import Logo from './components/Logo.jsx'
 
 const Background3D = lazy(() => import('./components/Background3D.jsx'))
@@ -193,30 +192,8 @@ function GlobalSearch({ contacts, onSelect }) {
 }
 
 function ConnectScreen({ state }) {
-  const ref = useRef(null)
-
-  useEffect(() => {
-    const ctx = gsap.context(() => {
-      gsap.from('.connect-copy > *', {
-        y: 20,
-        opacity: 0,
-        duration: 0.7,
-        stagger: 0.08,
-        ease: 'power3.out',
-      })
-      gsap.from('.qr-wrap', {
-        scale: 0.92,
-        opacity: 0,
-        duration: 0.8,
-        ease: 'power3.out',
-        delay: 0.15,
-      })
-    }, ref)
-    return () => ctx.revert()
-  }, [])
-
   return (
-    <div className="connect" ref={ref}>
+    <div className="connect">
       <div className="connect-orb orb-a" />
       <div className="connect-orb orb-b" />
       <div className="connect-card">

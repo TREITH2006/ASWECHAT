@@ -892,6 +892,41 @@ body::before {
   margin: 0 0 18px;
 }
 
+.connect-copy > * {
+  animation: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.connect-copy > *:nth-child(1) {
+  animation-delay: 0.02s;
+}
+
+.connect-copy > *:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.connect-copy > *:nth-child(3) {
+  animation-delay: 0.14s;
+}
+
+.connect-copy > *:nth-child(4) {
+  animation-delay: 0.2s;
+}
+
+.connect-copy > *:nth-child(5) {
+  animation-delay: 0.26s;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .hint-list {
   margin: 0;
   padding-left: 18px;
@@ -910,6 +945,8 @@ body::before {
 .qr-wrap {
   display: grid;
   place-items: center;
+  animation: fade-up 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: 0.12s;
 }
 
 .qr {

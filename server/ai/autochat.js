@@ -7,7 +7,7 @@ const COOLDOWN_SECONDS = 45
 const DAILY_CAP = 40
 const HISTORY_LIMIT = 20
 
-export async function handleInbound(msg) {
+export async function handleInbound(msg, attempt = 0) {
   const chatJid = canonicalJid(msg)
   if (!chatJid || msg.key.fromMe) return
   if (chatJid.endsWith('@g.us') || chatJid === 'status@broadcast') return
@@ -41,6 +41,11 @@ export async function handleInbound(msg) {
     })
   } catch (err) {
     console.error('auto-chat generate failed:', err.message)
+    if (attempt < 3) {
+      setTimeout(() => {
+        handleInbound(msg, attempt + 1).catch(() => {})
+      }, 5000 * (attempt + 1))
+    }
     return
   }
 
